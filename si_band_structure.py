@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Created on Sun Jul 20 13:42:50 2025
+Band structure of silicon from the empirical pseudopotential method
+(Cohen-Bergstresser form factors), plus the first Brillouin zone of the
+FCC lattice with the high-symmetry path L-Gamma-X-W-K-Gamma.
 
-@author: avnishsingh
+Created on Sun Jul 20 13:42:50 2025
+@author: Avanish Kumar Singh
 """
 
 import numpy as np
@@ -27,6 +30,9 @@ V11_ry = 0.08
 V3 = V3_ry * ry_to_ev
 V8 = V8_ry * ry_to_ev
 V11 = V11_ry * ry_to_ev
+
+# Basis offset of the two Si atoms in the diamond unit cell
+tau = (a / 8.0) * np.array([1.0, 1.0, 1.0])
 
 # Unit for reciprocal space
 unit = 2 * np.pi / a
@@ -118,10 +124,17 @@ for ik, k in enumerate(k_list):
             dq = G_list[i] - G_list[j]
             dq_red = dq / unit
             sq_dq = np.dot(dq_red, dq_red)
-            v = get_V(sq_dq)
+            # Diamond structure: two atoms at +/- tau, tau = (a/8)(1,1,1).
+            # The symmetric structure factor cos(G.tau) must multiply the form factor.
+            v = get_V(sq_dq) * np.cos(np.dot(dq, tau))
             H[i, j] = v  # Since V is real and symmetric
     eigs = np.linalg.eigvalsh(H)
     energies[ik, :] = np.sort(eigs)[:num_bands]
+
+# Reference energies to the valence-band maximum (top of band 4, at Gamma)
+vbm = energies[:, 3].max()
+energies -= vbm
+print(f"Band gap: {energies[:, 4].min():.2f} eV (indirect, minimum along Gamma-X)")
 
 # Plot the band structure
 fig_band, ax_band = plt.subplots(figsize=(8, 6))
@@ -131,8 +144,8 @@ for band in range(num_bands):
 ax_band.set_xticks(tick_pos)
 ax_band.set_xticklabels(tick_labels)
 ax_band.set_xlabel('k-path')
-ax_band.set_ylabel('Energy (eV)')
-ax_band.set_title('Nearly Free Electron Band Structure for Si (1st Brillouin Zone)')
+ax_band.set_ylabel('Energy relative to VBM (eV)')
+ax_band.set_title('Si band structure: empirical pseudopotential (Cohen-Bergstresser)')
 ax_band.grid(True)
 
 # Function to get Brillouin zone
